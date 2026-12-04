@@ -1,0 +1,20 @@
+apiVersion: v1 
+kind: ReplicationController 
+metadata:   
+  name: rc 
+  namespace: dev
+spec: 
+  replicas: 3
+  selector:
+    app: rc
+  template:
+    metadata: 
+      name: rctemplate
+      labels:
+        app: rc
+    spec:
+      containers:
+        - name: nginx-container
+          image: nginx
+          ports:
+            - containerPort: 80
