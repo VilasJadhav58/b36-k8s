@@ -1,0 +1,24 @@
+apiVersion: apps/v1 
+kind: Deployment 
+metadata: 
+  name: rolling-deployment
+spec:
+  replicas: 100
+  strategy:
+    type: RollingUpdate 
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  selector:
+    matchLabels: 
+      app: rolling 
+  template: 
+    metadata: 
+      labels: 
+        app: rolling
+    spec:
+      containers:
+        - name: nginx-container
+          image: mayurpandit25/ecommerce-cartify:v1.0
+          ports:
+            - containerPort: 80
