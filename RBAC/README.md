@@ -1,62 +1,75 @@
-# Kubernetes RBAC – Role-Based Access Control
+# KUBERNETES RBAC – ROLE-BASED ACCESS CONTROL
 
-A complete hands-on practical demonstrating how to manage user permissions in Kubernetes using ServiceAccounts, Roles, ClusterRoles, RoleBindings, and ClusterRoleBindings.
+A complete hands-on Kubernetes RBAC practical using **KillerCoda**.
+
+This project demonstrates how to create three identities, assign different permissions, authenticate with ServiceAccount tokens, and switch between users using separate `kubectl` contexts.
 
 ---
 
-## 1. What is Kubernetes RBAC?
+# TABLE OF CONTENTS
 
-RBAC stands for **Role-Based Access Control**.
+1. Project Scenario
+2. RBAC Components
+3. Practical Architecture
+4. Project Structure
+5. Practical 1 – Kubernetes RBAC Setup
+6. Practical 2 – Actual User Login and Switching
+7. Expected Results
+8. Useful RBAC Commands
+9. Troubleshooting and Important Notes
+10. What We Learned
 
-It is used to control who can perform which actions on Kubernetes resources.
+---
 
-Imagine you are working in a company where three employees are working on the same Kubernetes project.
+# 1. PROJECT SCENARIO
 
-**Company Project: DevOps Application**
+RBAC is used to control **who can perform which actions on Kubernetes resources**.
 
-| User | Designation | Access Level |
+Imagine a company where three employees work on the same Kubernetes project: **DevOps Application**.
+
+| Identity | Designation | Required Access |
 |---|---|---|
-| User 1 | Senior DevOps Engineer | Admin Access |
-| User 2 | Developer | Read-Only Access |
-| User 3 | Fresher | Limited Access |
+| admin | Senior DevOps Engineer | Manage application resources |
+| developer | Developer | Read-only access to application resources |
+| fresher | New Employee | View namespace information only |
 
-### User 1 – Senior DevOps Engineer
+### User 1 – Admin
 
-- Create Deployments
-- Update Deployments
-- Delete Deployments
-- Create Services
-- Manage application resources
+- View application resources.
+- Create Deployments and Services.
+- Update and delete application resources.
 
 ### User 2 – Developer
 
-- View Pods
-- View Deployments
-- View Services
-- View ConfigMaps
-- Cannot create or delete resources
+- View Pods.
+- View Deployments.
+- View Services.
+- View ConfigMaps.
+- Cannot create, update, or delete application resources.
 
 ### User 3 – Fresher
 
-- View namespace information
-- Cannot view application resources
-- Cannot create or delete resources
+- View namespace information.
+- Cannot view application resources.
+- Cannot create, update, or delete application resources.
 
-**Question:** Can we give all three users the same permissions?
+**Question:** Can we give all three identities the same permissions?
 
-**Answer:** No! Each person has different responsibilities. That's why we use Kubernetes RBAC.
+**Answer:** No. Each person has different responsibilities. Kubernetes RBAC allows us to assign permissions according to those responsibilities.
+
+> Note: This practical uses Kubernetes ServiceAccounts as the three identities. In production, human users commonly authenticate through an identity provider.
 
 ---
 
-## 2. Components of Kubernetes RBAC
+# 2. RBAC COMPONENTS
 
-There are four conceptual components, represented by five Kubernetes resource kinds.
+The practical uses four conceptual components and five Kubernetes resource kinds.
 
 ### 1. ServiceAccount
 
-A ServiceAccount provides an identity to an application or process inside Kubernetes.
+A ServiceAccount provides an identity to a process or workload inside Kubernetes.
 
-For this practical, we create three ServiceAccounts:
+We create three ServiceAccounts:
 
 - admin
 - developer
@@ -64,121 +77,112 @@ For this practical, we create three ServiceAccounts:
 
 ### 2. Role
 
-A Role defines what actions are allowed on resources inside one particular namespace.
+A Role defines permissions on resources within one namespace.
 
-**Example:** A developer can view Pods in namespace `ns1`, but cannot view Pods in `ns2` unless separately granted permission.
+Example: A Role can allow a developer to view Pods in ns1. That permission does not automatically apply to ns2.
 
 ### 3. ClusterRole
 
 A ClusterRole defines permissions that can apply to cluster-scoped resources or namespaced resources, depending on how it is bound.
 
-Examples:
+Examples include permissions for:
 
-- View namespaces
-- View nodes
-- Define permissions for Pods and Deployments
-- Reuse the same permission definition in multiple namespaces
+- Namespaces
+- Nodes
+- Pods and Deployments
+- Reusable permission definitions across namespaces
 
 ### 4. RoleBinding
 
-RoleBinding grants permissions within a particular namespace.
+A RoleBinding grants permissions in one namespace. It can refer to either a Role or a ClusterRole.
 
-It can reference either a Role or a ClusterRole.
-
-**Example:** Give a developer read-only access to namespace `ns1`.
+Example: Bind a read-only ClusterRole to a developer in ns1.
 
 ### 5. ClusterRoleBinding
 
-ClusterRoleBinding grants the permissions defined by a ClusterRole across the cluster.
+A ClusterRoleBinding grants the permissions in a ClusterRole at cluster scope.
 
-**Example:** Allow a fresher to view all namespace objects.
+Example: Allow the fresher identity to list namespace objects across the cluster.
 
-### Simple Way to Remember
+### Quick Reference
 
 | Resource | Purpose |
 |---|---|
-| Role | Defines namespace-level permissions |
-| ClusterRole | Defines reusable or cluster-level permissions |
+| Role | Defines permissions within a namespace |
+| ClusterRole | Defines reusable or cluster-scoped permissions |
 | RoleBinding | Grants permissions in one namespace |
-| ClusterRoleBinding | Grants permissions cluster-wide |
+| ClusterRoleBinding | Grants permissions at cluster scope |
 
 ---
 
-## 3. Practical Architecture
+# 3. PRACTICAL ARCHITECTURE
 
-In this practical, we create three namespaces and three ServiceAccounts.
+We create three namespaces and three ServiceAccounts.
 
-| ServiceAccount | Permissions | Namespace Scope |
+| ServiceAccount | Permission Setup | Scope |
 |---|---|---|
-| admin | Manage application resources | ns1, ns2, ns3 |
-| developer | Read-only application access | ns1, ns2, ns3 |
-| fresher | View namespace information only | Cluster-wide namespace objects |
-
-### Architecture Flow
+| admin | Built-in admin ClusterRole through RoleBindings | ns1, ns2, ns3 |
+| developer | Built-in view ClusterRole through RoleBindings | ns1, ns2, ns3 |
+| fresher | Custom namespace-viewer ClusterRole through ClusterRoleBinding | Namespace objects cluster-wide |
 
 ```text
-                  KUBERNETES CLUSTER
-                         |
-          +--------------+--------------+
-          |              |              |
-         ns1            ns2            ns3
-          |              |              |
-     Admin Access   Admin Access   Admin Access
-     Developer      Developer      Developer
-     Read-Only      Read-Only      Read-Only
+                    KUBERNETES CLUSTER
+                           |
+             +-------------+-------------+
+             |             |             |
+            ns1           ns2           ns3
+             |             |             |
+           Admin         Admin         Admin
+         Developer     Developer     Developer
+         Read-only     Read-only     Read-only
 
-                         |
-                  FRESHER ACCESS
-                         |
-                View Namespace Objects
-                No Application Access
+                           |
+                         Fresher
+                           |
+                 View namespace objects
+                 No application access
 ```
 
 ---
 
-## 4. Project Structure
+# 4. PROJECT STRUCTURE
+
+Create the following files:
 
 ```text
 KUBERNETES-RBAC/
 │
 ├── serviceaccounts.yaml
-│
 ├── admin-rolebinding.yaml
-│
 ├── developer-rolebinding.yaml
-│
 ├── fresher-rbac.yaml
-│
 └── deployment-service.yaml
 ```
 
+The YAML manifests are maintained separately and are intentionally not duplicated in this README.
+
 ---
 
-# 5. Complete Hands-On Practical
+# 5. PRACTICAL 1 – KUBERNETES RBAC SETUP
 
-## Step 1: Check Kubernetes Cluster
+**Objective:** Configure Kubernetes RBAC and assign different permissions to Admin, Developer, and Fresher.
 
-First, verify that your Kubernetes cluster is running.
+Run these steps in the original KillerCoda administrator terminal.
+
+## Step 1: Check the Kubernetes cluster
 
 ```bash
 kubectl get nodes
-```
-
-Check existing namespaces:
-
-```bash
 kubectl get namespaces
 ```
 
-## Step 2: Create Multiple Namespaces
+Make sure the cluster is running and accessible.
 
-Create three namespaces for our company project.
+## Step 2: Create three namespaces
 
 ```bash
 kubectl create namespace ns1
-
 kubectl create namespace ns2
-
 kubectl create namespace ns3
 ```
 
@@ -188,15 +192,9 @@ Verify:
 kubectl get namespaces
 ```
 
-## Step 3: Create Three ServiceAccounts
+## Step 3: Create three ServiceAccounts
 
-Create three ServiceAccounts:
-
-1. admin
-2. developer
-3. fresher
-
-Apply the configuration:
+Apply the ServiceAccount manifest:
 
 ```bash
 kubectl apply -f serviceaccounts.yaml
@@ -208,11 +206,15 @@ Verify:
 kubectl get sa -n default
 ```
 
-## Step 4: Give Admin Permissions
+You should see:
 
-**Requirement:** Admin should be able to manage application resources in all three namespaces.
+- admin
+- developer
+- fresher
 
-We use the built-in Kubernetes `admin` ClusterRole and attach it using three RoleBindings.
+## Step 4: Give Admin permissions
+
+The Admin ServiceAccount receives the built-in admin ClusterRole through a separate RoleBinding in each project namespace.
 
 Apply:
 
@@ -226,15 +228,13 @@ Verify:
 kubectl get rolebinding -A
 ```
 
-**Result:** Admin receives namespace-scoped administrative permissions in `ns1`, `ns2`, and `ns3`.
+**Result:** Admin receives namespace-scoped administrative permissions in ns1, ns2, and ns3.
 
-Note: The built-in `admin` ClusterRole does not provide unrestricted cluster administrator access. It does not automatically grant access to cluster-scoped resources such as Nodes or Namespaces.
+The built-in admin ClusterRole is not the same as cluster-admin. It does not grant unrestricted access to cluster-scoped resources such as Nodes or Namespaces.
 
-## Step 5: Give Developer Read-Only Permissions
+## Step 5: Give Developer read-only permissions
 
-**Requirement:** Developer should only view application resources in all three namespaces.
-
-We use the built-in Kubernetes `view` ClusterRole.
+The Developer ServiceAccount receives the built-in view ClusterRole through a RoleBinding in each project namespace.
 
 Apply:
 
@@ -248,15 +248,13 @@ Verify:
 kubectl get rolebinding -A
 ```
 
-**Result:** Developer can view permitted application resources in `ns1`, `ns2`, and `ns3`, but cannot create, update, or delete them.
+**Result:** Developer can view permitted application resources in ns1, ns2, and ns3, but cannot create, update, or delete those resources.
 
-Note: The built-in `view` ClusterRole does not allow reading Secrets.
+The built-in view ClusterRole does not grant permission to read Secrets.
 
-## Step 6: Give Fresher Namespace-Only Permissions
+## Step 6: Give Fresher namespace-only permissions
 
-**Requirement:** Fresher should only view namespace information.
-
-We create a custom ClusterRole and ClusterRoleBinding.
+The Fresher ServiceAccount receives a custom ClusterRole that permits viewing namespace objects. A ClusterRoleBinding grants that permission at cluster scope.
 
 Apply:
 
@@ -268,270 +266,529 @@ Verify:
 
 ```bash
 kubectl get clusterrole namespace-viewer
-
 kubectl get clusterrolebinding fresher-binding
 ```
 
-**Result:** Fresher can view namespace objects across the cluster but cannot view application resources inside those namespaces.
+**Result:** Fresher can list and view namespace objects, but cannot view Pods, Deployments, or Services inside those namespaces.
 
-## Step 7: Create Application Resources for Testing
+## Step 7: Deploy an application for testing
 
-Now deploy an Nginx application inside namespace `ns2`.
-
-Apply:
+Deploy Nginx in ns2:
 
 ```bash
 kubectl apply -f deployment-service.yaml -n ns2
 ```
 
-Verify all resources:
+Verify:
 
 ```bash
 kubectl get all -n ns2
-```
-
-Check Pods:
-
-```bash
 kubectl get pods -n ns2
-```
-
-Check Deployments:
-
-```bash
 kubectl get deployments -n ns2
-```
-
-Check Services:
-
-```bash
 kubectl get services -n ns2
 ```
 
-**Result:** We have an Nginx Deployment with two replicas and a ClusterIP Service.
+The practical now has an Nginx Deployment with two replicas and a ClusterIP Service in ns2.
 
-Now we can test the permissions of all three ServiceAccounts.
+## Step 8: Verify RBAC permissions
 
----
+Before creating separate login contexts, verify that the permissions have been assigned correctly.
 
-# 6. Test RBAC Permissions
+These commands use Kubernetes impersonation with `--as`; they do not create a separate login.
 
-We use the following command to check whether a user can perform a particular action:
+Your current administrator identity must have permission to impersonate the ServiceAccounts. If impersonation is not permitted, continue to Practical 2 and test using the actual ServiceAccount tokens.
 
-```bash
-kubectl auth can-i
-```
-
-To test our ServiceAccounts, we use the `--as` option.
-
-### ServiceAccount Impersonation Format
-
-```bash
---as=system:serviceaccount:default:USERNAME
-```
-
-Replace `USERNAME` with:
-
-- admin
-- developer
-- fresher
-
-## A. Test Admin Permissions
-
-### 1. Check whether Admin can view Pods
+### Admin checks
 
 ```bash
 kubectl auth can-i get pods -n ns2 \
   --as=system:serviceaccount:default:admin
-```
 
-Expected output:
+kubectl auth can-i create deployments -n ns2 \
+  --as=system:serviceaccount:default:admin
 
-```text
-yes
-```
-
-### 2. Check whether Admin can delete Deployments
-
-```bash
-kubectl auth can-i delete deployments -n ns2 \
+kubectl auth can-i delete services -n ns2 \
   --as=system:serviceaccount:default:admin
 ```
 
-Expected output:
+Expected: `yes` for these namespace-scoped application actions.
 
-```text
-yes
-```
-
-### 3. Check whether Admin can create Services
-
-```bash
-kubectl auth can-i create services -n ns2 \
-  --as=system:serviceaccount:default:admin
-```
-
-Expected output:
-
-```text
-yes
-```
-
-## B. Test Developer Permissions
-
-### 1. Check whether Developer can view Pods
+### Developer checks
 
 ```bash
 kubectl auth can-i get pods -n ns2 \
   --as=system:serviceaccount:default:developer
-```
 
-Expected output:
-
-```text
-yes
-```
-
-### 2. Check whether Developer can view Deployments
-
-```bash
 kubectl auth can-i get deployments -n ns2 \
   --as=system:serviceaccount:default:developer
-```
 
-Expected output:
-
-```text
-yes
-```
-
-### 3. Check whether Developer can create Deployments
-
-```bash
 kubectl auth can-i create deployments -n ns2 \
   --as=system:serviceaccount:default:developer
 ```
 
-Expected output:
+Expected:
 
 ```text
+yes
+yes
 no
 ```
 
-### 4. Check whether Developer can delete Pods
-
-```bash
-kubectl auth can-i delete pods -n ns2 \
-  --as=system:serviceaccount:default:developer
-```
-
-Expected output:
-
-```text
-no
-```
-
-## C. Test Fresher Permissions
-
-### 1. Check whether Fresher can view Namespaces
+### Fresher checks
 
 ```bash
 kubectl auth can-i list namespaces \
   --as=system:serviceaccount:default:fresher
-```
 
-Expected output:
-
-```text
-yes
-```
-
-### 2. Check whether Fresher can view Pods
-
-```bash
 kubectl auth can-i get pods -n ns2 \
   --as=system:serviceaccount:default:fresher
 ```
 
-Expected output:
+Expected:
 
 ```text
+yes
 no
 ```
 
-### 3. Check whether Fresher can create Deployments
+## Practical 1 Completed
+
+At this point:
+
+- Three namespaces are created.
+- Three ServiceAccounts are created.
+- Admin permissions are configured.
+- Developer read-only permissions are configured.
+- Fresher namespace-only permissions are configured.
+- The Nginx application is deployed.
+- RBAC permissions are verified.
+
+**Now we will move to Practical 2.**
+
+In Practical 1, we configured permissions. In Practical 2, we will use those permissions to authenticate as Admin, Developer, and Fresher and switch between their identities.
+
+---
+
+# 6. PRACTICAL 2 – KUBERNETES RBAC: ACTUAL USER LOGIN AND SWITCHING
+
+**Objective:** Create separate kubeconfig users, authenticate using ServiceAccount tokens, and switch between Admin, Developer, and Fresher.
+
+## Part A – Create Separate User Logins
+
+In this section, we create a separate kubeconfig user and context for each ServiceAccount.
+
+A **ServiceAccount token** authenticates the identity.
+
+A **kubeconfig context** selects the cluster, identity, and default namespace used by kubectl.
+
+> Run all commands in this section in the same terminal session, using the original administrator context. The shell variables created below are needed by later commands.
+
+## Step 1: Get the existing cluster name
+
+Check the current context:
 
 ```bash
-kubectl auth can-i create deployments -n ns2 \
-  --as=system:serviceaccount:default:fresher
+kubectl config current-context
 ```
 
-Expected output:
+Get the cluster name associated with the current context:
+
+```bash
+CLUSTER=$(kubectl config view --minify -o jsonpath='{.contexts[0].context.cluster}')
+```
+
+Check the variable:
+
+```bash
+echo "$CLUSTER"
+```
+
+Keep this terminal open so the CLUSTER variable remains available.
+
+## Step 2: Create the Admin login
+
+### 2.1 Generate an Admin ServiceAccount token
+
+```bash
+ADMIN_TOKEN=$(kubectl create token admin -n default)
+```
+
+### 2.2 Add Admin credentials to kubeconfig
+
+```bash
+kubectl config set-credentials admin-user \
+  --token="$ADMIN_TOKEN"
+```
+
+### 2.3 Create the Admin context
+
+```bash
+kubectl config set-context admin-context \
+  --cluster="$CLUSTER" \
+  --user=admin-user \
+  --namespace=ns2
+```
+
+Admin credentials and context are now configured.
+
+## Step 3: Create the Developer login
+
+### 3.1 Generate a Developer token
+
+```bash
+DEV_TOKEN=$(kubectl create token developer -n default)
+```
+
+### 3.2 Add Developer credentials
+
+```bash
+kubectl config set-credentials developer-user \
+  --token="$DEV_TOKEN"
+```
+
+### 3.3 Create the Developer context
+
+```bash
+kubectl config set-context developer-context \
+  --cluster="$CLUSTER" \
+  --user=developer-user \
+  --namespace=ns2
+```
+
+Developer credentials and context are now configured.
+
+## Step 4: Create the Fresher login
+
+### 4.1 Generate a Fresher token
+
+```bash
+FRESHER_TOKEN=$(kubectl create token fresher -n default)
+```
+
+### 4.2 Add Fresher credentials
+
+```bash
+kubectl config set-credentials fresher-user \
+  --token="$FRESHER_TOKEN"
+```
+
+### 4.3 Create the Fresher context
+
+```bash
+kubectl config set-context fresher-context \
+  --cluster="$CLUSTER" \
+  --user=fresher-user \
+  --namespace=ns2
+```
+
+Fresher credentials and context are now configured.
+
+## Step 5: Verify all contexts
+
+```bash
+kubectl config get-contexts
+```
+
+You should find these three contexts:
 
 ```text
-no
+admin-context
+developer-context
+fresher-context
+```
+
+The original administrator context will also remain in the list.
+
+---
+
+## Part B – Switch Between Users
+
+Now the interesting part: switch between the three identities and perform real Kubernetes commands.
+
+## A. Login as Admin
+
+### 1. Switch to Admin
+
+```bash
+kubectl config use-context admin-context
+```
+
+### 2. Verify the current context
+
+```bash
+kubectl config current-context
+```
+
+Expected:
+
+```text
+admin-context
+```
+
+### 3. View Pods
+
+```bash
+kubectl get pods
+```
+
+Expected: Pods in ns2 are visible.
+
+### 4. Create a Deployment
+
+```bash
+kubectl create deployment admin-app --image=nginx
+```
+
+Expected: Deployment is created successfully.
+
+### 5. Scale the Deployment
+
+```bash
+kubectl scale deployment admin-app --replicas=3
+```
+
+Expected: Deployment is scaled to three replicas.
+
+### 6. Create a Service
+
+```bash
+kubectl expose deployment admin-app --port=80 --type=ClusterIP
+```
+
+Expected: Service is created successfully.
+
+### 7. Delete the test Deployment
+
+```bash
+kubectl delete deployment admin-app
+```
+
+Expected: Deployment is deleted successfully.
+
+The Service created in the previous step is separate. Remove it too if you want to clean up the test:
+
+```bash
+kubectl delete service admin-app
+```
+
+**Admin demonstration:** Admin can manage the permitted application resources in ns2.
+
+## B. Login as Developer
+
+### 1. Switch to Developer
+
+```bash
+kubectl config use-context developer-context
+```
+
+### 2. Verify the current context
+
+```bash
+kubectl config current-context
+```
+
+Expected:
+
+```text
+developer-context
+```
+
+### 3. View Pods
+
+```bash
+kubectl get pods
+```
+
+Expected: Success.
+
+### 4. View Deployments
+
+```bash
+kubectl get deployments
+```
+
+Expected: Success.
+
+### 5. View Services
+
+```bash
+kubectl get services
+```
+
+Expected: Success.
+
+### 6. View ConfigMaps
+
+```bash
+kubectl get configmaps
+```
+
+Expected: Success.
+
+### 7. Try creating a Deployment
+
+```bash
+kubectl create deployment developer-app --image=nginx
+```
+
+Expected: Forbidden error.
+
+### 8. Try deleting a Pod
+
+First get a Pod name:
+
+```bash
+kubectl get pods
+```
+
+Then try:
+
+```bash
+kubectl delete pod POD_NAME
+```
+
+Replace POD_NAME with an actual Pod name.
+
+Expected: Forbidden error.
+
+**Developer demonstration:** Developer can view permitted application resources but cannot modify them.
+
+## C. Login as Fresher
+
+### 1. Switch to Fresher
+
+```bash
+kubectl config use-context fresher-context
+```
+
+### 2. Verify the current context
+
+```bash
+kubectl config current-context
+```
+
+Expected:
+
+```text
+fresher-context
+```
+
+### 3. View all namespaces
+
+```bash
+kubectl get namespaces
+```
+
+Expected: Success. Namespace objects are visible.
+
+### 4. Try viewing Pods
+
+```bash
+kubectl get pods
+```
+
+Expected: Forbidden error.
+
+### 5. Try viewing Deployments
+
+```bash
+kubectl get deployments
+```
+
+Expected: Forbidden error.
+
+### 6. Try creating a Deployment
+
+```bash
+kubectl create deployment fresher-app --image=nginx
+```
+
+Expected: Forbidden error.
+
+**Fresher demonstration:** Fresher can view namespace information but cannot access application resources.
+
+## Step 4: Switch between users whenever required
+
+Switch to Admin:
+
+```bash
+kubectl config use-context admin-context
+```
+
+Switch to Developer:
+
+```bash
+kubectl config use-context developer-context
+```
+
+Switch to Fresher:
+
+```bash
+kubectl config use-context fresher-context
+```
+
+Check the active identity at any time:
+
+```bash
+kubectl config current-context
 ```
 
 ---
 
-# 7. View Complete RBAC Permissions
+# 7. EXPECTED RESULTS
 
-### View Admin Permissions
+| Operation in ns2 | Admin | Developer | Fresher |
+|---|---|---|---|
+| List namespaces | No | No | Yes |
+| View Pods | Yes | Yes | No |
+| View Deployments | Yes | Yes | No |
+| View Services | Yes | Yes | No |
+| View ConfigMaps | Yes | Yes | No |
+| Create Deployment | Yes | No | No |
+| Update Deployment | Yes | No | No |
+| Delete Deployment | Yes | No | No |
+| Create Service | Yes | No | No |
+| Delete Pod | Yes | No | No |
 
-```bash
-kubectl auth can-i --list -n ns2 \
-  --as=system:serviceaccount:default:admin
-```
-
-### View Developer Permissions
-
-```bash
-kubectl auth can-i --list -n ns2 \
-  --as=system:serviceaccount:default:developer
-```
-
-### View Fresher Permissions
-
-```bash
-kubectl auth can-i --list \
-  --as=system:serviceaccount:default:fresher
-```
+**Important:** This matrix describes the permissions configured in this practical. Admin and Developer have namespace-scoped permissions in ns1, ns2, and ns3. Fresher has permission to view namespace objects, not the resources inside them.
 
 ---
 
-# 8. Important Kubernetes RBAC Commands
+# 8. USEFUL RBAC COMMANDS
 
-### ServiceAccounts
+These commands inspect the RBAC resources created in Practical 1.
+
+### View ServiceAccounts
 
 ```bash
 kubectl get sa -A
 ```
 
-### Roles
+### View Roles
 
 ```bash
 kubectl get role -A
 ```
 
-### ClusterRoles
+### View ClusterRoles
 
 ```bash
 kubectl get clusterrole
 ```
 
-### RoleBindings
+### View RoleBindings
 
 ```bash
 kubectl get rolebinding -A
 ```
 
-### ClusterRoleBindings
+### View ClusterRoleBindings
 
 ```bash
 kubectl get clusterrolebinding
 ```
 
-### View Application Resources
+### View resources in ns2
 
 ```bash
 kubectl get all -n ns2
@@ -543,84 +800,90 @@ kubectl get all -n ns2
 kubectl describe rolebinding admin-binding -n ns1
 ```
 
-### View Developer Permissions
+---
+
+# 9. TROUBLESHOOTING AND IMPORTANT NOTES
+
+## Problem 1: Forbidden – Cannot create a ServiceAccount token
+
+The original administrator identity must have permission to create the `serviceaccounts/token` subresource.
+
+Check that you are still using the original administrator context before generating tokens:
 
 ```bash
-kubectl auth can-i --list -n ns2 \
-  --as=system:serviceaccount:default:developer
+kubectl config current-context
 ```
+
+If you have already switched to a restricted context, switch back to the original administrator context shown in:
+
+```bash
+kubectl config get-contexts
+```
+
+## Problem 2: Token expired
+
+ServiceAccount tokens generated by `kubectl create token` are time-limited. The default requested lifetime is typically one hour, although the API server controls the actual expiration.
+
+If a token expires, generate a new token and update the matching kubeconfig credentials.
+
+Example for Admin:
+
+```bash
+ADMIN_TOKEN=$(kubectl create token admin -n default)
+
+kubectl config set-credentials admin-user \
+  --token="$ADMIN_TOKEN"
+```
+
+Repeat with the appropriate ServiceAccount and kubeconfig username for Developer or Fresher.
+
+## Problem 3: The cluster variable is empty
+
+If `echo "$CLUSTER"` returns nothing, get the cluster name again while using the original context:
+
+```bash
+CLUSTER=$(kubectl config view --minify -o jsonpath='{.contexts[0].context.cluster}')
+
+echo "$CLUSTER"
+```
+
+Run the context creation commands again if necessary.
+
+## Problem 4: Access denied when viewing application resources
+
+Check that:
+
+- The ServiceAccount exists.
+- The correct RoleBindings or ClusterRoleBinding have been applied.
+- The context is using the expected identity.
+- The context's default namespace is ns2.
+
+Check the current context:
+
+```bash
+kubectl config current-context
+```
+
+Check its configuration:
+
+```bash
+kubectl config view --minify
+```
+
+## Important Security Notes
+
+- Do not print, publish, or commit ServiceAccount tokens.
+- Do not upload a kubeconfig containing credentials to GitHub.
+- Use short-lived tokens and regenerate them when they expire.
+- KillerCoda playground sessions are temporary. A lab reset may remove cluster resources and local configuration.
+- `kubectl config use-context` changes the active context in the current kubeconfig; it does not create a separate operating-system login.
+- These ServiceAccount identities demonstrate Kubernetes authentication and authorization. They are not a complete production human-user identity-management solution.
 
 ---
 
-# 9. Final RBAC Permission Matrix
+# 10. WHAT WE LEARNED
 
-| Permission | Admin | Developer | Fresher |
-|---|---|---|---|
-| View Namespaces | No | No | Yes |
-| View Pods | Yes | Yes | No |
-| View Deployments | Yes | Yes | No |
-| View Services | Yes | Yes | No |
-| View ConfigMaps | Yes | Yes | No |
-| Create Deployments | Yes | No | No |
-| Update Deployments | Yes | No | No |
-| Delete Deployments | Yes | No | No |
-| Create Services | Yes | No | No |
-| Delete Pods | Yes | No | No |
-
-**Important:** This matrix describes the permissions configured in this practical. Admin and Developer have namespace-scoped permissions in the three project namespaces. Fresher can view namespace objects, not the resources inside them.
-
----
-
-# 10. Troubleshooting
-
-### Problem 1: Error – Forbidden: User cannot impersonate
-
-When using `--as`, you may receive an error similar to:
-
-```text
-Error from server (Forbidden):
-User cannot impersonate resource "serviceaccounts"
-```
-
-**Reason:** Your current Kubernetes identity does not have permission to impersonate the requested ServiceAccount.
-
-**Solution:** Use a cluster administrator identity with the required impersonation permission, or authenticate separately using the ServiceAccount's token and a dedicated kubeconfig context.
-
-Remember: `--as` is an impersonation feature. It does not log you in using the ServiceAccount's token.
-
-### Problem 2: Namespace Already Exists
-
-If you receive:
-
-```text
-Error from server (AlreadyExists)
-```
-
-It means the namespace already exists.
-
-Check:
-
-```bash
-kubectl get namespaces
-```
-
-### Problem 3: Application Pods Are Not Running
-
-Check:
-
-```bash
-kubectl get pods -n ns2
-
-kubectl describe pod POD_NAME -n ns2
-
-kubectl get events -n ns2
-```
-
----
-
-# 11. What We Learned
-
-After completing this practical, we understand:
+After completing these two practicals, we understand:
 
 1. What Kubernetes RBAC is.
 2. Why RBAC is required in real-world projects.
@@ -631,13 +894,14 @@ After completing this practical, we understand:
 7. How to provide Admin access.
 8. How to provide Read-Only access.
 9. How to provide Namespace-Only access.
-10. How to verify permissions using `kubectl auth can-i`.
+10. How to generate ServiceAccount tokens.
+11. How to create separate kubeconfig users and contexts.
+12. How to switch between Admin, Developer, and Fresher.
+13. How to verify actual access by running Kubernetes commands.
 
----
+## REAL-WORLD USE CASE
 
-## 12. Real-World Use Case
-
-In a production Kubernetes environment, different team members require different permissions.
+In a production Kubernetes environment, different team members require different permissions:
 
 - **Senior DevOps Engineers:** Manage application resources.
 - **Developers:** View and monitor application resources.
@@ -645,8 +909,8 @@ In a production Kubernetes environment, different team members require different
 
 Kubernetes RBAC helps organizations implement the **Principle of Least Privilege**.
 
-It means:
+> Give every identity only the permissions it needs to perform its job.
 
-"Give every user only the permissions required to perform their job."
+---
 
-**End of Kubernetes RBAC Practical.**
+**END OF KUBERNETES RBAC AND ACTUAL USER LOGIN PRACTICAL**
