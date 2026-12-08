@@ -1,38 +1,162 @@
-# Kubernetes RBAC – Complete Hands-on Practical
+# Kubernetes RBAC – Role-Based Access Control
 
-## Project Overview
+A complete hands-on practical demonstrating how to manage user permissions in Kubernetes using ServiceAccounts, Roles, ClusterRoles, RoleBindings, and ClusterRoleBindings.
 
-RBAC stands for Role-Based Access Control.
+---
 
-Kubernetes RBAC is used to control who can perform which actions on Kubernetes resources.
+## 1. What is Kubernetes RBAC?
 
-In this practical, we create three different users using Kubernetes ServiceAccounts and assign different permissions to each user.
+RBAC stands for **Role-Based Access Control**.
 
-### Project Scenario
+It is used to control who can perform which actions on Kubernetes resources.
 
-Imagine a company with three employees working on the same Kubernetes project.
+Imagine you are working in a company where three employees are working on the same Kubernetes project.
 
-| User | Role | Permissions |
+**Company Project: DevOps Application**
+
+| User | Designation | Access Level |
 |---|---|---|
-| Admin | Senior DevOps Engineer | Create, view, update and delete application resources |
-| Developer | Developer | Read-only access to application resources |
-| Fresher | New Employee | View namespace information only |
+| User 1 | Senior DevOps Engineer | Admin Access |
+| User 2 | Developer | Read-Only Access |
+| User 3 | Fresher | Limited Access |
 
-## Project Structure
+### User 1 – Senior DevOps Engineer
+
+- Create Deployments
+- Update Deployments
+- Delete Deployments
+- Create Services
+- Manage application resources
+
+### User 2 – Developer
+
+- View Pods
+- View Deployments
+- View Services
+- View ConfigMaps
+- Cannot create or delete resources
+
+### User 3 – Fresher
+
+- View namespace information
+- Cannot view application resources
+- Cannot create or delete resources
+
+**Question:** Can we give all three users the same permissions?
+
+**Answer:** No! Each person has different responsibilities. That's why we use Kubernetes RBAC.
+
+---
+
+## 2. Components of Kubernetes RBAC
+
+There are four conceptual components, represented by five Kubernetes resource kinds.
+
+### 1. ServiceAccount
+
+A ServiceAccount provides an identity to an application or process inside Kubernetes.
+
+For this practical, we create three ServiceAccounts:
+
+- admin
+- developer
+- fresher
+
+### 2. Role
+
+A Role defines what actions are allowed on resources inside one particular namespace.
+
+**Example:** A developer can view Pods in namespace `ns1`, but cannot view Pods in `ns2` unless separately granted permission.
+
+### 3. ClusterRole
+
+A ClusterRole defines permissions that can apply to cluster-scoped resources or namespaced resources, depending on how it is bound.
+
+Examples:
+
+- View namespaces
+- View nodes
+- Define permissions for Pods and Deployments
+- Reuse the same permission definition in multiple namespaces
+
+### 4. RoleBinding
+
+RoleBinding grants permissions within a particular namespace.
+
+It can reference either a Role or a ClusterRole.
+
+**Example:** Give a developer read-only access to namespace `ns1`.
+
+### 5. ClusterRoleBinding
+
+ClusterRoleBinding grants the permissions defined by a ClusterRole across the cluster.
+
+**Example:** Allow a fresher to view all namespace objects.
+
+### Simple Way to Remember
+
+| Resource | Purpose |
+|---|---|
+| Role | Defines namespace-level permissions |
+| ClusterRole | Defines reusable or cluster-level permissions |
+| RoleBinding | Grants permissions in one namespace |
+| ClusterRoleBinding | Grants permissions cluster-wide |
+
+---
+
+## 3. Practical Architecture
+
+In this practical, we create three namespaces and three ServiceAccounts.
+
+| ServiceAccount | Permissions | Namespace Scope |
+|---|---|---|
+| admin | Manage application resources | ns1, ns2, ns3 |
+| developer | Read-only application access | ns1, ns2, ns3 |
+| fresher | View namespace information only | Cluster-wide namespace objects |
+
+### Architecture Flow
+
+```text
+                  KUBERNETES CLUSTER
+                         |
+          +--------------+--------------+
+          |              |              |
+         ns1            ns2            ns3
+          |              |              |
+     Admin Access   Admin Access   Admin Access
+     Developer      Developer      Developer
+     Read-Only      Read-Only      Read-Only
+
+                         |
+                  FRESHER ACCESS
+                         |
+                View Namespace Objects
+                No Application Access
+```
+
+---
+
+## 4. Project Structure
 
 ```text
 KUBERNETES-RBAC/
 │
 ├── serviceaccounts.yaml
+│
 ├── admin-rolebinding.yaml
+│
 ├── developer-rolebinding.yaml
+│
 ├── fresher-rbac.yaml
+│
 └── deployment-service.yaml
 ```
 
 ---
 
-# Step 1: Check Kubernetes Cluster
+# 5. Complete Hands-On Practical
+
+## Step 1: Check Kubernetes Cluster
 
 First, verify that your Kubernetes cluster is running.
 
@@ -46,13 +170,15 @@ Check existing namespaces:
 kubectl get namespaces
 ```
 
-# Step 2: Create Multiple Namespaces
+## Step 2: Create Multiple Namespaces
 
 Create three namespaces for our company project.
 
 ```bash
 kubectl create namespace ns1
+
 kubectl create namespace ns2
+
 kubectl create namespace ns3
 ```
 
@@ -62,19 +188,15 @@ Verify:
 kubectl get namespaces
 ```
 
-**Explanation:**
+## Step 3: Create Three ServiceAccounts
 
-We created three separate environments inside our Kubernetes cluster.
-
-# Step 3: Create Three ServiceAccounts
-
-We will create three ServiceAccounts:
+Create three ServiceAccounts:
 
 1. admin
 2. developer
 3. fresher
 
-Apply the ServiceAccount configuration:
+Apply the configuration:
 
 ```bash
 kubectl apply -f serviceaccounts.yaml
@@ -86,19 +208,11 @@ Verify:
 kubectl get sa -n default
 ```
 
-**Explanation:**
+## Step 4: Give Admin Permissions
 
-ServiceAccount provides an identity to an application or process inside Kubernetes.
+**Requirement:** Admin should be able to manage application resources in all three namespaces.
 
-For this practical, each employee has a separate ServiceAccount identity.
-
-# Step 4: Give Admin Permissions
-
-Our requirement:
-
-Admin should be able to manage application resources in all three namespaces.
-
-We use the built-in Kubernetes `admin` ClusterRole and attach it using RoleBindings.
+We use the built-in Kubernetes `admin` ClusterRole and attach it using three RoleBindings.
 
 Apply:
 
@@ -112,33 +226,15 @@ Verify:
 kubectl get rolebinding -A
 ```
 
-**Explanation:**
+**Result:** Admin receives namespace-scoped administrative permissions in `ns1`, `ns2`, and `ns3`.
 
-We attached the admin ClusterRole to the admin ServiceAccount using three RoleBindings.
+Note: The built-in `admin` ClusterRole does not provide unrestricted cluster administrator access. It does not automatically grant access to cluster-scoped resources such as Nodes or Namespaces.
 
-Admin can manage permitted application resources in:
+## Step 5: Give Developer Read-Only Permissions
 
-- ns1
-- ns2
-- ns3
+**Requirement:** Developer should only view application resources in all three namespaces.
 
-Note: The built-in admin ClusterRole provides namespace-level administrative permissions, not unrestricted cluster administrator access.
-
-# Step 5: Give Developer Read-Only Permissions
-
-Our requirement:
-
-Developer should only view application resources.
-
-Permissions include:
-
-- View Pods
-- View Deployments
-- View Services
-- View ConfigMaps
-- Cannot create resources
-- Cannot update resources
-- Cannot delete resources
+We use the built-in Kubernetes `view` ClusterRole.
 
 Apply:
 
@@ -152,26 +248,15 @@ Verify:
 kubectl get rolebinding -A
 ```
 
-**Explanation:**
+**Result:** Developer can view permitted application resources in `ns1`, `ns2`, and `ns3`, but cannot create, update, or delete them.
 
-We attached the built-in `view` ClusterRole to the developer ServiceAccount using RoleBindings in all three namespaces.
+Note: The built-in `view` ClusterRole does not allow reading Secrets.
 
-Developer can view application resources in ns1, ns2 and ns3 but cannot modify them.
+## Step 6: Give Fresher Namespace-Only Permissions
 
-Note: The built-in view ClusterRole intentionally does not provide access to Secrets.
+**Requirement:** Fresher should only view namespace information.
 
-# Step 6: Give Fresher Namespace-Only Permissions
-
-Our requirement:
-
-Fresher should only view namespace information.
-
-Fresher should not view:
-
-- Pods
-- Deployments
-- Services
-- ConfigMaps
+We create a custom ClusterRole and ClusterRoleBinding.
 
 Apply:
 
@@ -187,17 +272,11 @@ kubectl get clusterrole namespace-viewer
 kubectl get clusterrolebinding fresher-binding
 ```
 
-**Explanation:**
+**Result:** Fresher can view namespace objects across the cluster but cannot view application resources inside those namespaces.
 
-We created a custom ClusterRole and ClusterRoleBinding.
+## Step 7: Create Application Resources for Testing
 
-Fresher can view namespaces across the Kubernetes cluster but cannot access application resources inside those namespaces.
-
-# Step 7: Create Application Resources for Testing
-
-Now we need an application to test the permissions of our three identities.
-
-We will deploy an Nginx application inside namespace ns2.
+Now deploy an Nginx application inside namespace `ns2`.
 
 Apply:
 
@@ -205,7 +284,7 @@ Apply:
 kubectl apply -f deployment-service.yaml -n ns2
 ```
 
-Verify:
+Verify all resources:
 
 ```bash
 kubectl get all -n ns2
@@ -229,31 +308,33 @@ Check Services:
 kubectl get services -n ns2
 ```
 
-**Explanation:**
+**Result:** We have an Nginx Deployment with two replicas and a ClusterIP Service.
 
-We deployed an Nginx application with two replicas and created a ClusterIP Service.
+Now we can test the permissions of all three ServiceAccounts.
 
-Now we can test whether Admin, Developer and Fresher have the correct permissions.
+---
 
-# Step 8: Test RBAC Permissions
+# 6. Test RBAC Permissions
 
-We will use the following command:
+We use the following command to check whether a user can perform a particular action:
 
 ```bash
 kubectl auth can-i
 ```
 
-This command checks whether a particular identity is allowed to perform an action on a Kubernetes resource.
+To test our ServiceAccounts, we use the `--as` option.
 
-We will use the `--as` option to impersonate each ServiceAccount.
-
-The impersonation format is:
+### ServiceAccount Impersonation Format
 
 ```bash
 --as=system:serviceaccount:default:USERNAME
 ```
 
-Important: Your current Kubernetes identity must have permission to impersonate ServiceAccounts.
+Replace `USERNAME` with:
+
+- admin
+- developer
+- fresher
 
 ## A. Test Admin Permissions
 
@@ -391,30 +472,34 @@ Expected output:
 no
 ```
 
-# Step 9: View Complete RBAC Permissions
+---
 
-Check permissions available to Admin:
+# 7. View Complete RBAC Permissions
+
+### View Admin Permissions
 
 ```bash
 kubectl auth can-i --list -n ns2 \
   --as=system:serviceaccount:default:admin
 ```
 
-Check permissions available to Developer:
+### View Developer Permissions
 
 ```bash
 kubectl auth can-i --list -n ns2 \
   --as=system:serviceaccount:default:developer
 ```
 
-Check permissions available to Fresher:
+### View Fresher Permissions
 
 ```bash
 kubectl auth can-i --list \
   --as=system:serviceaccount:default:fresher
 ```
 
-# Step 10: Important Kubernetes RBAC Commands
+---
+
+# 8. Important Kubernetes RBAC Commands
 
 ### ServiceAccounts
 
@@ -467,7 +552,7 @@ kubectl auth can-i --list -n ns2 \
 
 ---
 
-# Final RBAC Permission Matrix
+# 9. Final RBAC Permission Matrix
 
 | Permission | Admin | Developer | Fresher |
 |---|---|---|---|
@@ -475,34 +560,93 @@ kubectl auth can-i --list -n ns2 \
 | View Pods | Yes | Yes | No |
 | View Deployments | Yes | Yes | No |
 | View Services | Yes | Yes | No |
+| View ConfigMaps | Yes | Yes | No |
 | Create Deployments | Yes | No | No |
 | Update Deployments | Yes | No | No |
 | Delete Deployments | Yes | No | No |
 | Create Services | Yes | No | No |
 | Delete Pods | Yes | No | No |
 
-*Permissions in this table refer to the namespace-scoped project permissions and the namespace-viewing permission explicitly configured in this practical.*
+**Important:** This matrix describes the permissions configured in this practical. Admin and Developer have namespace-scoped permissions in the three project namespaces. Fresher can view namespace objects, not the resources inside them.
 
-# What We Learned
+---
 
-1. What is Kubernetes RBAC?
-2. What is a ServiceAccount?
-3. Difference between Role and ClusterRole.
-4. Difference between RoleBinding and ClusterRoleBinding.
-5. How to assign permissions to different identities.
-6. How to provide read-only permissions.
-7. How to provide namespace-only permissions.
-8. How to test Kubernetes permissions using `kubectl auth can-i`.
-9. How to use ServiceAccount impersonation with `--as`.
+# 10. Troubleshooting
 
-## Real-World Use Case
+### Problem 1: Error – Forbidden: User cannot impersonate
+
+When using `--as`, you may receive an error similar to:
+
+```text
+Error from server (Forbidden):
+User cannot impersonate resource "serviceaccounts"
+```
+
+**Reason:** Your current Kubernetes identity does not have permission to impersonate the requested ServiceAccount.
+
+**Solution:** Use a cluster administrator identity with the required impersonation permission, or authenticate separately using the ServiceAccount's token and a dedicated kubeconfig context.
+
+Remember: `--as` is an impersonation feature. It does not log you in using the ServiceAccount's token.
+
+### Problem 2: Namespace Already Exists
+
+If you receive:
+
+```text
+Error from server (AlreadyExists)
+```
+
+It means the namespace already exists.
+
+Check:
+
+```bash
+kubectl get namespaces
+```
+
+### Problem 3: Application Pods Are Not Running
+
+Check:
+
+```bash
+kubectl get pods -n ns2
+
+kubectl describe pod POD_NAME -n ns2
+
+kubectl get events -n ns2
+```
+
+---
+
+# 11. What We Learned
+
+After completing this practical, we understand:
+
+1. What Kubernetes RBAC is.
+2. Why RBAC is required in real-world projects.
+3. What a ServiceAccount is.
+4. Difference between Role and ClusterRole.
+5. Difference between RoleBinding and ClusterRoleBinding.
+6. How to assign different permissions to different identities.
+7. How to provide Admin access.
+8. How to provide Read-Only access.
+9. How to provide Namespace-Only access.
+10. How to verify permissions using `kubectl auth can-i`.
+
+---
+
+## 12. Real-World Use Case
 
 In a production Kubernetes environment, different team members require different permissions.
 
-- Senior DevOps Engineers manage application resources.
-- Developers monitor and view application resources.
-- New employees receive limited access.
+- **Senior DevOps Engineers:** Manage application resources.
+- **Developers:** View and monitor application resources.
+- **New Employees:** Receive limited access based on their responsibilities.
 
-Kubernetes RBAC helps organizations implement the principle of **Least Privilege**, which means giving each identity only the permissions it needs to perform its job.
+Kubernetes RBAC helps organizations implement the **Principle of Least Privilege**.
+
+It means:
+
+"Give every user only the permissions required to perform their job."
 
 **End of Kubernetes RBAC Practical.**
