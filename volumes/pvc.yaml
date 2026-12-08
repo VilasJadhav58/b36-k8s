@@ -3,7 +3,7 @@ kind: PersistentVolumeClaim
 metadata: 
   name: mypvc
 spec: 
-  storageClass: standard
+  storageClassName: standard
   accessModes:
     - ReadWriteOnce
   resources:
