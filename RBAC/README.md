@@ -245,4 +245,264 @@ kubectl auth can-i
 
 This command checks whether a particular identity is allowed to perform an action on a Kubernetes resource.
 
-We
+We will use the `--as` option to impersonate each ServiceAccount.
+
+The impersonation format is:
+
+```bash
+--as=system:serviceaccount:default:USERNAME
+```
+
+Important: Your current Kubernetes identity must have permission to impersonate ServiceAccounts.
+
+## A. Test Admin Permissions
+
+### 1. Check whether Admin can view Pods
+
+```bash
+kubectl auth can-i get pods -n ns2 \
+  --as=system:serviceaccount:default:admin
+```
+
+Expected output:
+
+```text
+yes
+```
+
+### 2. Check whether Admin can delete Deployments
+
+```bash
+kubectl auth can-i delete deployments -n ns2 \
+  --as=system:serviceaccount:default:admin
+```
+
+Expected output:
+
+```text
+yes
+```
+
+### 3. Check whether Admin can create Services
+
+```bash
+kubectl auth can-i create services -n ns2 \
+  --as=system:serviceaccount:default:admin
+```
+
+Expected output:
+
+```text
+yes
+```
+
+## B. Test Developer Permissions
+
+### 1. Check whether Developer can view Pods
+
+```bash
+kubectl auth can-i get pods -n ns2 \
+  --as=system:serviceaccount:default:developer
+```
+
+Expected output:
+
+```text
+yes
+```
+
+### 2. Check whether Developer can view Deployments
+
+```bash
+kubectl auth can-i get deployments -n ns2 \
+  --as=system:serviceaccount:default:developer
+```
+
+Expected output:
+
+```text
+yes
+```
+
+### 3. Check whether Developer can create Deployments
+
+```bash
+kubectl auth can-i create deployments -n ns2 \
+  --as=system:serviceaccount:default:developer
+```
+
+Expected output:
+
+```text
+no
+```
+
+### 4. Check whether Developer can delete Pods
+
+```bash
+kubectl auth can-i delete pods -n ns2 \
+  --as=system:serviceaccount:default:developer
+```
+
+Expected output:
+
+```text
+no
+```
+
+## C. Test Fresher Permissions
+
+### 1. Check whether Fresher can view Namespaces
+
+```bash
+kubectl auth can-i list namespaces \
+  --as=system:serviceaccount:default:fresher
+```
+
+Expected output:
+
+```text
+yes
+```
+
+### 2. Check whether Fresher can view Pods
+
+```bash
+kubectl auth can-i get pods -n ns2 \
+  --as=system:serviceaccount:default:fresher
+```
+
+Expected output:
+
+```text
+no
+```
+
+### 3. Check whether Fresher can create Deployments
+
+```bash
+kubectl auth can-i create deployments -n ns2 \
+  --as=system:serviceaccount:default:fresher
+```
+
+Expected output:
+
+```text
+no
+```
+
+# Step 9: View Complete RBAC Permissions
+
+Check permissions available to Admin:
+
+```bash
+kubectl auth can-i --list -n ns2 \
+  --as=system:serviceaccount:default:admin
+```
+
+Check permissions available to Developer:
+
+```bash
+kubectl auth can-i --list -n ns2 \
+  --as=system:serviceaccount:default:developer
+```
+
+Check permissions available to Fresher:
+
+```bash
+kubectl auth can-i --list \
+  --as=system:serviceaccount:default:fresher
+```
+
+# Step 10: Important Kubernetes RBAC Commands
+
+### ServiceAccounts
+
+```bash
+kubectl get sa -A
+```
+
+### Roles
+
+```bash
+kubectl get role -A
+```
+
+### ClusterRoles
+
+```bash
+kubectl get clusterrole
+```
+
+### RoleBindings
+
+```bash
+kubectl get rolebinding -A
+```
+
+### ClusterRoleBindings
+
+```bash
+kubectl get clusterrolebinding
+```
+
+### View Application Resources
+
+```bash
+kubectl get all -n ns2
+```
+
+### Describe Admin RoleBinding
+
+```bash
+kubectl describe rolebinding admin-binding -n ns1
+```
+
+### View Developer Permissions
+
+```bash
+kubectl auth can-i --list -n ns2 \
+  --as=system:serviceaccount:default:developer
+```
+
+---
+
+# Final RBAC Permission Matrix
+
+| Permission | Admin | Developer | Fresher |
+|---|---|---|---|
+| View Namespaces | No | No | Yes |
+| View Pods | Yes | Yes | No |
+| View Deployments | Yes | Yes | No |
+| View Services | Yes | Yes | No |
+| Create Deployments | Yes | No | No |
+| Update Deployments | Yes | No | No |
+| Delete Deployments | Yes | No | No |
+| Create Services | Yes | No | No |
+| Delete Pods | Yes | No | No |
+
+*Permissions in this table refer to the namespace-scoped project permissions and the namespace-viewing permission explicitly configured in this practical.*
+
+# What We Learned
+
+1. What is Kubernetes RBAC?
+2. What is a ServiceAccount?
+3. Difference between Role and ClusterRole.
+4. Difference between RoleBinding and ClusterRoleBinding.
+5. How to assign permissions to different identities.
+6. How to provide read-only permissions.
+7. How to provide namespace-only permissions.
+8. How to test Kubernetes permissions using `kubectl auth can-i`.
+9. How to use ServiceAccount impersonation with `--as`.
+
+## Real-World Use Case
+
+In a production Kubernetes environment, different team members require different permissions.
+
+- Senior DevOps Engineers manage application resources.
+- Developers monitor and view application resources.
+- New employees receive limited access.
+
+Kubernetes RBAC helps organizations implement the principle of **Least Privilege**, which means giving each identity only the permissions it needs to perform its job.
+
+**End of Kubernetes RBAC Practical.**
